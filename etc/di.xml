@@ -30,6 +30,8 @@
                 <item name="get_shipments" xsi:type="object">Freento\Mcp\Model\Tool\GetShipments</item>
                 <!-- Catalog -->
                 <item name="get_products" xsi:type="object">Freento\Mcp\Model\Tool\GetProducts</item>
+                <item name="get_product_attributes" xsi:type="object">Freento\Mcp\Model\Tool\GetProductAttributes</item>
+                <item name="get_product_attribute_options" xsi:type="object">Freento\Mcp\Model\Tool\GetProductAttributeOptions</item>
                 <item name="get_categories" xsi:type="object">Freento\Mcp\Model\Tool\GetCategories</item>
                 <item name="get_product_prices" xsi:type="object">Freento\Mcp\Model\Tool\GetProductPrices</item>
                 <item name="get_product_tier_prices" xsi:type="object">Freento\Mcp\Model\Tool\GetProductTierPrices</item>
@@ -49,6 +51,19 @@
                 <item name="get_system_versions" xsi:type="object">Freento\Mcp\Model\Tool\GetSystemVersions</item>
                 <!-- Stores -->
                 <item name="get_stores" xsi:type="object">Freento\Mcp\Model\Tool\GetStores</item>
+            </argument>
+        </arguments>
+    </type>
+
+    <!-- Product attributes not available to MCP tools: codes listed here hold non-scalar data -->
+    <type name="Freento\Mcp\Model\EntityTool\Product\AttributeProvider">
+        <arguments>
+            <argument name="excludedAttributes" xsi:type="array">
+                <item name="tier_price" xsi:type="string">tier_price</item>
+                <item name="quantity_and_stock_status" xsi:type="string">quantity_and_stock_status</item>
+                <item name="media_gallery" xsi:type="string">media_gallery</item>
+                <item name="gallery" xsi:type="string">gallery</item>
+                <item name="category_ids" xsi:type="string">category_ids</item>
             </argument>
         </arguments>
     </type>

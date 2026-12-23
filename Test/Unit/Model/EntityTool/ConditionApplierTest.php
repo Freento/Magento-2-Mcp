@@ -552,4 +552,56 @@ class ConditionApplierTest extends TestCase
         // Integer value should use equals, not LIKE
         $this->subject->applyString($this->selectMock, 'main_table.store_id', 1);
     }
+
+    // =========================================================================
+    // buildCondition() - FIND_IN_SET operators
+    // =========================================================================
+
+    /**
+     * Test finset matches any of the values
+     */
+    public function testBuildConditionFinset(): void
+    {
+        $result = $this->subject->buildCondition('field', ['finset' => ['12', '15']]);
+
+        $this->assertSame("(FIND_IN_SET('12', field) OR FIND_IN_SET('15', field))", $result);
+    }
+
+    /**
+     * Test finset accepts a single value
+     */
+    public function testBuildConditionFinsetScalar(): void
+    {
+        $result = $this->subject->buildCondition('field', ['finset' => 12]);
+
+        $this->assertSame("(FIND_IN_SET('12', field))", $result);
+    }
+
+    /**
+     * Test nfinset excludes all of the values
+     */
+    public function testBuildConditionNfinset(): void
+    {
+        $result = $this->subject->buildCondition('field', ['nfinset' => ['12', '15']]);
+
+        $this->assertSame("NOT (FIND_IN_SET('12', field) OR FIND_IN_SET('15', field))", $result);
+    }
+
+    /**
+     * Test finset with empty list is ignored
+     */
+    public function testBuildConditionFinsetEmptyIsIgnored(): void
+    {
+        $this->assertNull($this->subject->buildCondition('field', ['finset' => []]));
+    }
+
+    /**
+     * Test nfinset combined with null alternative
+     */
+    public function testBuildConditionNfinsetWithNullAlternative(): void
+    {
+        $result = $this->subject->buildCondition('field', ['nfinset' => ['12'], 'null' => true]);
+
+        $this->assertSame("((NOT (FIND_IN_SET('12', field))) OR field IS NULL)", $result);
+    }
 }

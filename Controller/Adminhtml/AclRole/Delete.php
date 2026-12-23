@@ -13,7 +13,7 @@ use Magento\Framework\Exception\LocalizedException;
 
 class Delete extends Action implements HttpPostActionInterface, HttpGetActionInterface
 {
-    public const ADMIN_RESOURCE = 'Freento_McpServer::acl_rules';
+    public const ADMIN_RESOURCE = 'Freento_Mcp::acl_rules';
 
     /**
      * @param Context $context

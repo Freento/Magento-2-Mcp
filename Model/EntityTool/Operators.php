@@ -115,8 +115,12 @@ class Operators
         return [
             'type' => 'object',
             'properties' => [
-                'eq' => ['type' => 'string', 'description' => 'Equals (YYYY-MM-DD or YYYY-MM-DD HH:MM:SS)'],
-                'neq' => ['type' => 'string', 'description' => 'Not equals'],
+                'eq' => [
+                    'type' => 'string',
+                    'description' => 'Equals exact date and time (YYYY-MM-DD HH:MM:SS).'
+                        . ' For a whole day use gte and lte with the same date (YYYY-MM-DD)'
+                ],
+                'neq' => ['type' => 'string', 'description' => 'Not equals exact date and time (YYYY-MM-DD HH:MM:SS)'],
                 'gt' => ['type' => 'string', 'description' => 'After date'],
                 'gte' => ['type' => 'string', 'description' => 'On or after date'],
                 'lt' => ['type' => 'string', 'description' => 'Before date'],

@@ -9,10 +9,13 @@ define([
     return Component.extend({
         defaults: {
             generateTokenUrl: '',
+            revokeTokenUrl: '',
             entityId: null,
-            hasToken: false,
             isNewClient: true,
-            generatedToken: null
+            generatedToken: null,
+            modules: {
+                tokenSource: '${ $.tokenProvider }'
+            }
         },
 
         initialize: function () {
@@ -23,7 +26,6 @@ define([
 
         initObservable: function () {
             this._super().observe([
-                'hasToken',
                 'isNewClient',
                 'generatedToken'
             ]);
@@ -36,7 +38,6 @@ define([
                 var data = source.data;
                 this.entityId = data.entity_id || null;
                 this.isNewClient(!this.entityId);
-                this.hasToken(!!(data.token_hash));
             }
         },
 
@@ -47,45 +48,63 @@ define([
                 return;
             }
 
-            var message = $t('Generating a new token will replace any existing token. The new token will be shown only once.');
-
-            if (this.hasToken()) {
-                message = $t('WARNING: This client already has an active token. Generating a new token will immediately replace it. Continue?');
-            }
-
             confirm({
                 title: $t('Generate Access Token'),
-                content: message,
+                content: $t('The new token will be shown only once. It does not expire and works until it is revoked. Existing tokens keep working.'),
                 actions: {
                     confirm: function () {
-                        self.doGenerateToken();
+                        self.request(self.generateTokenUrl, {}, function (response) {
+                            self.generatedToken(response.token);
+                        });
                     }
                 }
             });
         },
 
-        doGenerateToken: function () {
+        revokeToken: function (actionIndex, tokenId) {
+            this.request(this.revokeTokenUrl, {token_id: tokenId});
+        },
+
+        revokeAllTokens: function () {
+            var self = this;
+
+            confirm({
+                title: $t('Revoke All Access Tokens'),
+                content: $t('All AI clients connected with this MCP client will lose access immediately.'),
+                actions: {
+                    confirm: function () {
+                        self.request(self.revokeTokenUrl, {all: 1}, function () {
+                            self.generatedToken(null);
+                        });
+                    }
+                }
+            });
+        },
+
+        request: function (url, data, onSuccess) {
             var self = this;
 
             $.ajax({
-                url: this.generateTokenUrl,
+                url: url,
                 type: 'POST',
                 dataType: 'json',
-                data: {
-                    entity_id: this.entityId,
-                    form_key: window.FORM_KEY
-                },
+                data: $.extend({entity_id: this.entityId, form_key: window.FORM_KEY}, data),
                 showLoader: true,
                 success: function (response) {
-                    if (response.success) {
-                        self.generatedToken(response.token);
-                        self.hasToken(true);
-                    } else {
-                        alert(response.message || $t('Failed to generate token'));
+                    if (!response.success) {
+                        alert(response.message || $t('The request failed'));
+                        return;
+                    }
+
+                    self.tokenSource(function (source) {
+                        source.reload({refresh: true});
+                    });
+                    if (onSuccess) {
+                        onSuccess(response);
                     }
                 },
                 error: function () {
-                    alert($t('An error occurred while generating token'));
+                    alert($t('An error occurred while processing the request'));
                 }
             });
         },

@@ -6,7 +6,7 @@ namespace Freento\Mcp\Controller\Adminhtml\OAuthClient;
 
 use Freento\Mcp\Model\OAuth\ClientFactory;
 use Freento\Mcp\Model\ResourceModel\OAuth\Client as ClientResource;
-use Freento\Mcp\Service\TokenGenerator;
+use Freento\Mcp\Service\OAuth\TokenService;
 use Magento\Backend\App\Action;
 use Magento\Backend\App\Action\Context;
 use Magento\Backend\Model\Auth\Session as AuthSession;
@@ -22,7 +22,7 @@ class GenerateToken extends Action implements HttpPostActionInterface
      * @param JsonFactory $jsonFactory
      * @param ClientFactory $clientFactory
      * @param ClientResource $clientResource
-     * @param TokenGenerator $tokenGenerator
+     * @param TokenService $tokenService
      * @param AuthSession $authSession
      */
     public function __construct(
@@ -30,7 +30,7 @@ class GenerateToken extends Action implements HttpPostActionInterface
         private JsonFactory $jsonFactory,
         private ClientFactory $clientFactory,
         private ClientResource $clientResource,
-        private TokenGenerator $tokenGenerator,
+        private TokenService $tokenService,
         private AuthSession $authSession
     ) {
         parent::__construct($context);
@@ -70,13 +70,7 @@ class GenerateToken extends Action implements HttpPostActionInterface
         }
 
         try {
-            // Generate new token
-            $accessToken = $this->tokenGenerator->generate();
-            $tokenHash = $this->tokenGenerator->hash($accessToken);
-
-            // Clear OTP and update token
-            $this->clientResource->updateToken($entityId, $tokenHash, (int)$adminUser->getId());
-            $this->clientResource->updateOtp($entityId, null, null);
+            $accessToken = $this->tokenService->issue($entityId, (int)$adminUser->getId());
 
             return $result->setData([
                 'success' => true,

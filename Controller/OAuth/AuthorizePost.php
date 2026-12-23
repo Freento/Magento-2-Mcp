@@ -85,9 +85,9 @@ class AuthorizePost implements HttpPostActionInterface, CsrfAwareActionInterface
 
         try {
             // Validate OTP and get client data
-            $otpData = $this->otpService->validateOtp($pin, $clientId);
+            $otp = $this->otpService->validateOtp($pin, $clientId);
 
-            if ($otpData === null) {
+            if ($otp === null) {
                 return $this->redirectWithError(
                     'Invalid or expired OTP',
                     $clientId,
@@ -98,10 +98,19 @@ class AuthorizePost implements HttpPostActionInterface, CsrfAwareActionInterface
                 );
             }
 
-            $adminUserId = $otpData['admin_user_id'];
+            // OTP is single-use: a concurrent request that consumed it first wins
+            if (!$this->otpService->consumeOtp($otp)) {
+                return $this->redirectWithError(
+                    'Invalid or expired OTP',
+                    $clientId,
+                    $redirectUri,
+                    $state,
+                    $codeChallenge,
+                    $codeChallengeMethod
+                );
+            }
 
-            // Revoke OTP after successful validation
-            $this->otpService->revokeOtp($otpData['entity_id']);
+            $adminUserId = (int)$otp->getAdminUserId();
 
             // Create authorization code
             $code = $this->oauthService->createAuthorizationCode(

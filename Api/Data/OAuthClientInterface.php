@@ -12,9 +12,21 @@ interface OAuthClientInterface
     public const NAME = 'name';
     public const ROLE_ID = 'role_id';
     public const IS_ACTIVE = 'is_active';
+    /**
+     * @deprecated 1.4.0 Access tokens are stored in a table of their own; the column is not used
+     * @see \Freento\Mcp\Service\OAuth\TokenService
+     */
     public const TOKEN_HASH = 'token_hash';
     public const ADMIN_USER_ID = 'admin_user_id';
+    /**
+     * @deprecated 1.4.0 One-time passwords are stored in a table of their own; the column is not used
+     * @see \Freento\Mcp\Service\OtpService
+     */
     public const OTP_HASH = 'otp_hash';
+    /**
+     * @deprecated 1.4.0 One-time passwords are stored in a table of their own; the column is not used
+     * @see \Freento\Mcp\Service\OtpService
+     */
     public const OTP_EXPIRES_AT = 'otp_expires_at';
     public const CREATED_AT = 'created_at';
     public const UPDATED_AT = 'updated_at';
@@ -65,6 +77,8 @@ interface OAuthClientInterface
      * Get token hash
      *
      * @return string|null
+     * @deprecated 1.4.0 Access tokens are stored in a table of their own; the column is not used
+     * @see \Freento\Mcp\Service\OAuth\TokenService
      */
     public function getTokenHash(): ?string;
 
@@ -79,6 +93,8 @@ interface OAuthClientInterface
      * Get otp hash
      *
      * @return string|null
+     * @deprecated 1.4.0 One-time passwords are stored in a table of their own; the column is not used
+     * @see \Freento\Mcp\Service\OtpService
      */
     public function getOtpHash(): ?string;
 
@@ -86,6 +102,8 @@ interface OAuthClientInterface
      * Get otp exores at
      *
      * @return string|null
+     * @deprecated 1.4.0 One-time passwords are stored in a table of their own; the column is not used
+     * @see \Freento\Mcp\Service\OtpService
      */
     public function getOtpExpiresAt(): ?string;
 }

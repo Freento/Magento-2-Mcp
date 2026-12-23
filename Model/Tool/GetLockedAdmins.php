@@ -137,7 +137,7 @@ Example prompts:
         }
 
         foreach (['email', 'username'] as $textField) {
-            if (empty($arguments[$textField]) || in_array($textField, $columns)) {
+            if (empty($arguments[$textField]) || !in_array($textField, $columns)) {
                 continue;
             }
 
@@ -183,7 +183,7 @@ Example prompts:
         ];
 
         if (!$this->config->isAnonymityEnabled()) {
-            $columns += ['firstname', 'lastname', 'email', 'username'];
+            $columns = array_merge($columns, ['firstname', 'lastname', 'email', 'username']);
         }
 
         return $columns;
@@ -238,7 +238,7 @@ Example prompts:
             $lines[] = "Found {$currentlyLocked} currently locked admin account(s):";
         }
         $lines[] = "";
-        $lines += $this->getAdminsDataLines($admins, $currentTime);
+        $lines = array_merge($lines, $this->getAdminsDataLines($admins, $currentTime));
         if (!empty($appliedFilters)) {
             $lines[] = "Filters applied: " . implode(', ', $appliedFilters);
         }
@@ -258,12 +258,12 @@ Example prompts:
      */
     private function getAdminsDataLines(array $admins, string $currentTime): array
     {
-        $lines = [];
+        $adminsLines = [];
         foreach ($admins as $admin) {
-            $lines += $this->getAdminDataLines($admin, $currentTime);
+            $adminsLines[] = $this->getAdminDataLines($admin, $currentTime);
         }
 
-        return $lines;
+        return array_merge([], ...$adminsLines);
     }
 
     /**
@@ -294,7 +294,7 @@ Example prompts:
 
         $lines = [];
         $lines[] = "Admin ID: {$userId}";
-        $lines += $this->getAdminPersonalDataLines($admin);
+        $lines = array_merge($lines, $this->getAdminPersonalDataLines($admin));
         $lines[] = "  Account Status: {$accountStatus}";
         $lines[] = "  Lock Status: {$lockStatus}";
         $lines[] = "  Failed Attempts: {$failuresNum}";

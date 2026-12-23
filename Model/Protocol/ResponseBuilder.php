@@ -9,7 +9,7 @@ class ResponseBuilder
     /**
      * Get success result
      *
-     * @param string|int $id
+     * @param string|int|null $id
      * @param array $result
      * @return array
      */
@@ -25,7 +25,7 @@ class ResponseBuilder
     /**
      * Get error result
      *
-     * @param string|int $id
+     * @param string|int|null $id
      * @param int $code
      * @param string $message
      * @return array

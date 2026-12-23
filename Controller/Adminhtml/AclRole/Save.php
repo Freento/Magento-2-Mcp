@@ -14,7 +14,7 @@ use Magento\Framework\Exception\LocalizedException;
 
 class Save extends Action implements HttpPostActionInterface
 {
-    public const ADMIN_RESOURCE = 'Freento_McpServer::acl_rules';
+    public const ADMIN_RESOURCE = 'Freento_Mcp::acl_rules';
 
     /**
      * @param Context $context

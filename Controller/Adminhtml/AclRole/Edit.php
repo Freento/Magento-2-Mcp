@@ -13,7 +13,7 @@ use Magento\Framework\View\Result\PageFactory;
 
 class Edit extends Action implements HttpGetActionInterface
 {
-    public const ADMIN_RESOURCE = 'Freento_McpServer::acl_rules';
+    public const ADMIN_RESOURCE = 'Freento_Mcp::acl_rules';
 
     /**
      * @param Context $context
@@ -47,7 +47,7 @@ class Edit extends Action implements HttpGetActionInterface
         }
 
         $resultPage = $this->resultPageFactory->create();
-        $resultPage->setActiveMenu('Freento_McpServer::acl_rules');
+        $resultPage->setActiveMenu('Freento_Mcp::acl_rules');
         $resultPage->getConfig()->getTitle()->prepend($title);
 
         return $resultPage;

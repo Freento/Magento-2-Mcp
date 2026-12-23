@@ -6,6 +6,7 @@ namespace Freento\Mcp\Ui\DataProvider;
 
 use Freento\Mcp\Model\OAuth\ClientFactory;
 use Freento\Mcp\Model\ResourceModel\OAuth\Client as ClientResource;
+use Freento\Mcp\Service\OtpService;
 use Magento\Framework\App\RequestInterface;
 use Magento\Ui\DataProvider\AbstractDataProvider;
 use Magento\User\Model\ResourceModel\User\CollectionFactory as UserCollectionFactory;
@@ -25,6 +26,7 @@ class OAuthClientFormDataProvider extends AbstractDataProvider
      * @param ClientResource $clientResource
      * @param RequestInterface $request
      * @param UserCollectionFactory $userCollectionFactory
+     * @param OtpService $otpService
      * @param array $meta
      * @param array $data
      */
@@ -36,6 +38,7 @@ class OAuthClientFormDataProvider extends AbstractDataProvider
         private ClientResource $clientResource,
         private RequestInterface $request,
         private UserCollectionFactory $userCollectionFactory,
+        private OtpService $otpService,
         array $meta = [],
         array $data = []
     ) {
@@ -62,6 +65,7 @@ class OAuthClientFormDataProvider extends AbstractDataProvider
         if ($client->getId()) {
             $data = $client->getData();
             $data['created_by'] = $this->getCreatedByLabel($client->getAdminUserId());
+            $data['active_otp_count'] = $this->otpService->countActive($entityId);
             $this->loadedData[$client->getId()] = $data;
         }
 

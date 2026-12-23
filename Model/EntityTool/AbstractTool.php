@@ -418,9 +418,6 @@ abstract class AbstractTool implements ToolInterface
      */
     public function execute(array $arguments): ToolResultInterface
     {
-        $schema = $this->getSchema();
-        $resource = $this->getResource();
-
         // Extract filters from nested 'filters' key
         $filters = (array)($arguments['filters'] ?? []);
 
@@ -434,16 +431,19 @@ abstract class AbstractTool implements ToolInterface
         $groupBy = (array)($arguments['group_by'] ?? []);
 
         // Fetch data from database via resource model
-        $result = $resource->getList(
-            $schema,
-            $filters,
-            $limit,
-            $offset,
-            $sortBy,
-            $sortDir,
-            $aggregations,
-            $groupBy
-        );
+        try {
+            $result = $this->fetchList(
+                $filters,
+                $limit,
+                $offset,
+                $sortBy,
+                $sortDir,
+                $aggregations,
+                $groupBy
+            );
+        } catch (\InvalidArgumentException $e) {
+            return $this->resultFactory->createError($e->getMessage());
+        }
 
         // Format output based on mode
         if (!empty($aggregations)) {
@@ -461,6 +461,39 @@ abstract class AbstractTool implements ToolInterface
         }
 
         return $this->resultFactory->createText($formatted);
+    }
+
+    /**
+     * Fetch list or aggregated rows from the resource model
+     *
+     * @param array $filters
+     * @param int $limit
+     * @param int $offset
+     * @param string $sortBy
+     * @param string $sortDir
+     * @param array $aggregations
+     * @param array $groupBy
+     * @return ListResult
+     */
+    protected function fetchList(
+        array $filters,
+        int $limit,
+        int $offset,
+        string $sortBy,
+        string $sortDir,
+        array $aggregations,
+        array $groupBy
+    ): ListResult {
+        return $this->getResource()->getList(
+            $this->getSchema(),
+            $filters,
+            $limit,
+            $offset,
+            $sortBy,
+            $sortDir,
+            $aggregations,
+            $groupBy
+        );
     }
 
     /**

@@ -9,6 +9,7 @@ use Freento\Mcp\Model\OAuth\Client;
 use Freento\Mcp\Model\OAuth\ClientFactory;
 use Freento\Mcp\Model\ResourceModel\OAuth\AuthorizationCode as AuthorizationCodeResource;
 use Freento\Mcp\Model\ResourceModel\OAuth\Client as ClientResource;
+use Freento\Mcp\Service\OAuth\TokenService;
 use Magento\Framework\Encryption\EncryptorInterface;
 use Magento\Framework\Exception\AlreadyExistsException;
 use Magento\Framework\Exception\LocalizedException;
@@ -24,6 +25,7 @@ class OAuthService
      * @param AuthorizationCodeResource $authCodeResource
      * @param TokenGenerator $tokenGenerator
      * @param EncryptorInterface $encryptor
+     * @param TokenService $tokenService
      */
     public function __construct(
         private ClientFactory $clientFactory,
@@ -31,7 +33,8 @@ class OAuthService
         private AuthorizationCodeFactory $authCodeFactory,
         private AuthorizationCodeResource $authCodeResource,
         private TokenGenerator $tokenGenerator,
-        private EncryptorInterface $encryptor
+        private EncryptorInterface $encryptor,
+        private TokenService $tokenService
     ) {
     }
 
@@ -235,14 +238,9 @@ class OAuthService
         \Freento\Mcp\Model\OAuth\AuthorizationCode $authCode,
         Client $client
     ): array {
-        $accessToken = $this->tokenGenerator->generate();
-        $tokenHash = $this->tokenGenerator->hash($accessToken);
-
-        // Store token directly in the OAuth client (1:1 relationship)
-        $this->clientResource->updateToken(
+        $accessToken = $this->tokenService->issue(
             (int)$client->getEntityId(),
-            $tokenHash,
-            $authCode->getAdminUserId()
+            $authCode->getAdminUserId() ?: null
         );
 
         return [

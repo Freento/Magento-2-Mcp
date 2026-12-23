@@ -9,6 +9,7 @@ use Freento\Mcp\Model\ResourceModel\OAuth\Client as ClientResource;
 use Freento\Mcp\Service\TokenGenerator;
 use Magento\Backend\App\Action;
 use Magento\Backend\App\Action\Context;
+use Magento\Backend\Model\Auth\Session as AuthSession;
 use Magento\Framework\App\Action\HttpPostActionInterface;
 use Magento\Framework\Encryption\EncryptorInterface;
 
@@ -22,13 +23,15 @@ class Save extends Action implements HttpPostActionInterface
      * @param ClientResource $clientResource
      * @param TokenGenerator $tokenGenerator
      * @param EncryptorInterface $encryptor
+     * @param AuthSession $authSession
      */
     public function __construct(
         Context $context,
         private readonly ClientFactory $clientFactory,
         private readonly ClientResource $clientResource,
         private readonly TokenGenerator $tokenGenerator,
-        private readonly EncryptorInterface $encryptor
+        private readonly EncryptorInterface $encryptor,
+        private readonly AuthSession $authSession
     ) {
         parent::__construct($context);
     }
@@ -99,6 +102,8 @@ class Save extends Action implements HttpPostActionInterface
             $client->setClientId($this->tokenGenerator->generateToken(32));
             $client->setClientSecret($this->encryptor->encrypt($this->tokenGenerator->generateToken(64)));
             $client->setIsActive(true);
+            $adminUserId = $this->authSession->getUser()?->getId();
+            $client->setAdminUserId($adminUserId ? (int)$adminUserId : null);
         }
 
         $this->clientResource->save($client);

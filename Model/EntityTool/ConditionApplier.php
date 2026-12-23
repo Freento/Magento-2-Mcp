@@ -43,6 +43,11 @@ class ConditionApplier
     private const OPERATOR_NULL = 'null';
 
     /**
+     * Operators that accept a single value
+     */
+    private const SINGLE_VALUE_OPERATORS = ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'like', 'nlike', 'not_like'];
+
+    /**
      * @param DateTimeHelper $dateTimeHelper
      * @param ResourceConnection $resourceConnection
      */
@@ -62,6 +67,7 @@ class ConditionApplier
      * @param Select $select Database select object
      * @param string $field Full field name with table alias (e.g., 'main_table.status')
      * @param mixed $condition Condition value or array with operators
+     * @throws \InvalidArgumentException When an operator that accepts a single value gets a list
      */
     public function apply(
         Select $select,
@@ -69,7 +75,19 @@ class ConditionApplier
         mixed $condition
     ): void {
         $condition = $this->decodeCondition($condition);
+        $this->validateCondition($condition);
+        $this->applyCondition($select, $field, $condition);
+    }
 
+    /**
+     * Apply validated condition to select query
+     *
+     * @param Select $select Database select object
+     * @param string $field Full field name with table alias
+     * @param mixed $condition Condition value or array with operators
+     */
+    private function applyCondition(Select $select, string $field, mixed $condition): void
+    {
         if (!is_array($condition)) {
             $select->where("{$field} = ?", $condition);
             return;
@@ -90,6 +108,30 @@ class ConditionApplier
     }
 
     /**
+     * Check that operators accepting a single value did not get a list
+     *
+     * @param mixed $condition Decoded condition
+     * @return void
+     * @throws \InvalidArgumentException
+     */
+    private function validateCondition(mixed $condition): void
+    {
+        if (!is_array($condition)) {
+            return;
+        }
+
+        foreach ($condition as $operator => $value) {
+            if (is_array($value) && in_array(strtolower((string)$operator), self::SINGLE_VALUE_OPERATORS, true)) {
+                throw new \InvalidArgumentException(sprintf(
+                    'Operator "%s" expects a single value, got %s.',
+                    $operator,
+                    json_encode($value)
+                ));
+            }
+        }
+    }
+
+    /**
      * Apply string condition with automatic wildcard detection
      *
      * If a simple string value contains '%', it's automatically treated as LIKE condition.
@@ -98,6 +140,7 @@ class ConditionApplier
      * @param Select $select Database select object
      * @param string $field Full field name with table alias
      * @param mixed $condition Condition value or array with operators
+     * @throws \InvalidArgumentException When an operator that accepts a single value gets a list
      */
     public function applyString(
         Select $select,
@@ -105,6 +148,7 @@ class ConditionApplier
         mixed $condition
     ): void {
         $condition = $this->decodeCondition($condition);
+        $this->validateCondition($condition);
 
         // Auto-detect wildcards in simple string values
         // e.g., '%@gmail.com' becomes ['like' => '%@gmail.com']
@@ -112,15 +156,15 @@ class ConditionApplier
             $condition = ['like' => $condition];
         }
 
-        $this->apply($select, $field, $condition);
+        $this->applyCondition($select, $field, $condition);
     }
 
     /**
      * Apply date condition with automatic time normalization and timezone conversion
      *
      * Normalizes date-only values (YYYY-MM-DD) by adding time component:
-     * - gte, gt, eq: adds 00:00:00 (start of day)
-     * - lte, lt: adds 23:59:59 (end of day)
+     * - gte, lt, eq, neq: adds 00:00:00 (start of day)
+     * - lte, gt: adds 23:59:59 (end of day)
      *
      * Then converts from store timezone to UTC for database comparison.
      *
@@ -131,14 +175,17 @@ class ConditionApplier
      * @param Select $select Database select object
      * @param string $field Full field name with table alias
      * @param mixed $condition Condition value or array with operators
+     * @throws \InvalidArgumentException When an operator that accepts a single value gets a list
      */
     public function applyDate(
         Select $select,
         string $field,
         mixed $condition
     ): void {
+        $condition = $this->decodeCondition($condition);
+        $this->validateCondition($condition);
         $condition = $this->prepareDateCondition($condition);
-        $this->apply($select, $field, $condition);
+        $this->applyCondition($select, $field, $condition);
     }
 
     /**
@@ -204,10 +251,12 @@ class ConditionApplier
      * @param mixed $condition Condition value or array with operators
      * @param string $type Field type: 'string', 'date', 'currency', 'integer'
      * @return string|null SQL condition string or null if no valid condition
+     * @throws \InvalidArgumentException When an operator that accepts a single value gets a list
      */
     public function buildCondition(string $field, mixed $condition, string $type = 'string'): ?string
     {
         $condition = $this->decodeCondition($condition);
+        $this->validateCondition($condition);
 
         if ($type === 'date') {
             $condition = $this->prepareDateCondition($condition);
@@ -295,7 +344,7 @@ class ConditionApplier
     {
         $condition = $this->decodeCondition($condition);
         if (is_array($condition)) {
-            foreach (['gte', 'eq', 'lt'] as $op) {
+            foreach (['gte', 'eq', 'neq', 'lt'] as $op) {
                 if (isset($condition[$op])) {
                     $normalized = $this->normalizeDate($condition[$op], '00:00:00');
                     $condition[$op] = $this->dateTimeHelper->convertLocalToUtc($normalized);
@@ -341,8 +390,35 @@ class ConditionApplier
             'nin', 'not_in' => is_array($value) && !empty($value)
                 ? $field . ' NOT IN (' . implode(',', array_map([$connection, 'quote'], $value)) . ')'
                 : null,
+            'finset' => $this->buildFindInSetCondition($field, (array)$value),
+            'nfinset' => $this->buildFindInSetCondition($field, (array)$value, true),
             self::OPERATOR_NULL => $value ? "$field IS NULL" : "$field IS NOT NULL",
             default => null,
         };
+    }
+
+    /**
+     * Build condition matching rows whose comma-separated field contains (or does not contain) any of the values
+     *
+     * @param string $field Full field name
+     * @param array $values
+     * @param bool $negate
+     * @return string|null SQL condition or null when no values given
+     */
+    private function buildFindInSetCondition(string $field, array $values, bool $negate = false): ?string
+    {
+        if (!$values) {
+            return null;
+        }
+
+        $connection = $this->resourceConnection->getConnection();
+        $matches = array_map(
+            fn ($value) => $connection->quoteInto("FIND_IN_SET(?, $field)", (string)$value),
+            array_values($values)
+        );
+
+        $condition = '(' . implode(' OR ', $matches) . ')';
+
+        return $negate ? "NOT $condition" : $condition;
     }
 }

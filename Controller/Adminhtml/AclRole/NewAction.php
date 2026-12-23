@@ -9,7 +9,7 @@ use Magento\Framework\Controller\ResultFactory;
 
 class NewAction extends Action implements HttpGetActionInterface
 {
-    public const ADMIN_RESOURCE = 'Freento_McpServer::acl_rules';
+    public const ADMIN_RESOURCE = 'Freento_Mcp::acl_rules';
 
     /**
      * @inheritDoc

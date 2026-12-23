@@ -52,7 +52,7 @@ The MCP server acts as a secure bridge between AI assistants and your Magento in
 
 ```bash
 composer require freento/module-mcp
-php bin/magento module:enable Freento_Mcp
+php bin/magento module:enable Freento_Base Freento_Mcp
 php bin/magento setup:upgrade
 php bin/magento cache:flush
 ```
@@ -84,12 +84,9 @@ Expected output: `Module is enabled`
 1. In Magento Admin, go to **Freento > Freento MCP > ACL Rules**
 2. Click **Add New Role**
 3. Enter a name (e.g., "AI Assistant")
-4. Select which tools the role can access:
-   - Sales tools (orders, quotes, credit memos)
-   - Catalog tools (products, stock)
-   - Customer tools
-   - Admin tools
-   - System tools
+4. Choose the **Access Type**:
+   - **All Tools** — the role can use every tool
+   - **Specified** — check the tools the role can use in **Allowed Tools** (grouped by module)
 5. **Save** the role
 
 ### Step 2: Create OAuth Client
@@ -101,12 +98,19 @@ Expected output: `Module is enabled`
 5. **Save** the client
 6. Copy the **Client ID** and **Client Secret**
 
-### Step 3: Generate Access Token
+### Step 3: Generate Access Token or OTP
+
+For clients configured with a token (Claude Code, Claude Desktop, HTTP API):
 
 1. Open the OAuth Client you created
-2. Click **Generate OTP** — copy the one-time password (valid 24 hours)
-3. Click **Generate Token** — enter the OTP when prompted
-4. Copy the generated **Access Token**
+2. Click **Generate Token** and copy the **Access Token** — it is shown only once
+
+For clients that connect via OAuth (ChatGPT and other web clients):
+
+1. Open the OAuth Client you created
+2. Click **Generate OTP** and copy the one-time password
+
+Several people can use one OAuth Client. Generate a token or an OTP for each of them: an OTP works once and expires after 24 hours. Generating a token or an OTP does not affect the tokens issued before.
 
 ### Claude Code
 
@@ -158,8 +162,17 @@ For web-based AI tools that support OAuth 2.0:
 
 1. Register your store's MCP endpoint: `https://your-store.com/freento_mcp/index/index`
 2. Enter the **Client ID** and **Client Secret** from Step 2
-3. When prompted to authorize, enter the **OTP** generated from the OAuth Client page
+3. When prompted to authorize, enter the **OTP** generated from the OAuth Client page. Each person enters an OTP of their own
 4. Complete the OAuth authorization flow
+
+### Manage Access Tokens
+
+The **Access Tokens** section of the OAuth Client page lists the active tokens: whom each token was issued to, when it was created and last used. Tokens received through the OAuth authorization are listed together with the generated ones.
+
+- **Revoke** — the AI client that uses the token loses access immediately
+- **Revoke All** — revokes all tokens of the OAuth Client
+
+Tokens stop working while the OAuth Client is disabled and are deleted together with it.
 
 ## Available Tools
 
@@ -198,6 +211,8 @@ Each tool supports flexible filtering, sorting, and pagination. Combined with AI
 | Tool | Description |
 |------|-------------|
 | `get_products` | Query products with attribute filtering |
+| `get_product_attributes` | Query product attributes |
+| `get_product_attribute_options` | Query option values of a product attribute |
 | `get_categories` | Query product categories |
 | `get_product_prices` | Get product prices by customer group and website |
 | `get_product_tier_prices` | Get tier price rules (quantity-based discounts) |
@@ -351,7 +366,7 @@ All list tools support powerful filtering via the `filters` parameter.
 | `nin` | Not in list | `{"status": {"nin": ["canceled", "closed"]}}` |
 | `like` | SQL LIKE pattern | `{"email": {"like": "%@gmail.com"}}` |
 | `nlike` | SQL NOT LIKE | `{"sku": {"nlike": "TEST%"}}` |
-| `gt` | Greater than | `{"grand_total": {"gt": 100}}` |
+| `gt` | Greater than | `{"base_grand_total": {"gt": 100}}` |
 | `gte` | Greater or equal | `{"qty": {"gte": 10}}` |
 | `lt` | Less than | `{"created_at": {"lt": "2024-01-01"}}` |
 | `lte` | Less or equal | `{"price": {"lte": 50}}` |
@@ -364,7 +379,7 @@ Multiple filters are combined with AND logic:
 {
   "filters": {
     "status": {"in": ["processing", "pending"]},
-    "grand_total": {"gte": 100},
+    "base_grand_total": {"gte": 100},
     "created_at": {"gte": "2024-01-01"}
   }
 }
@@ -390,41 +405,38 @@ The `get_orders` tool supports aggregation for analytics:
 
 | Parameter | Values | Description |
 |-----------|--------|-------------|
-| `function` | `count`, `sum`, `avg`, `min`, `max` | Aggregation function |
-| `field` | `grand_total`, `total_qty_ordered`, `total_item_count` | Field to aggregate |
+| `aggregations[].function` | `count`, `sum`, `avg`, `min`, `max` | Aggregation function |
+| `aggregations[].field` | `base_grand_total`, `total_qty_ordered`, `total_item_count` | Field to aggregate |
 | `group_by` | `status`, `month`, `day`, `customer_email`, `store_id`, `payment_method` | Grouping |
 
 ### Examples
 
 **Total order count:**
 ```json
-{"function": "count"}
+{"aggregations": [{"function": "count"}]}
 ```
 
 **Revenue by month:**
 ```json
 {
-  "function": "sum",
-  "field": "grand_total",
-  "group_by": "month"
+  "aggregations": [{"function": "sum", "field": "base_grand_total"}],
+  "group_by": ["month"]
 }
 ```
 
 **Average order value by payment method:**
 ```json
 {
-  "function": "avg",
-  "field": "grand_total",
-  "group_by": "payment_method"
+  "aggregations": [{"function": "avg", "field": "base_grand_total"}],
+  "group_by": ["payment_method"]
 }
 ```
 
 **Top 10 customers by spending:**
 ```json
 {
-  "function": "sum",
-  "field": "grand_total",
-  "group_by": "customer_email",
+  "aggregations": [{"function": "sum", "field": "base_grand_total"}],
+  "group_by": ["customer_email"],
   "filters": {
     "status": {"nin": ["canceled", "closed"]}
   },
@@ -448,11 +460,11 @@ The `get_orders` tool supports aggregation for analytics:
 
 3. Reconnect MCP in your AI client (e.g., `/mcp` in Claude Code)
 
-### "Authentication failed" error
+### "Invalid token" error
 
 - Verify your access token is correct
 - Check the OAuth Client is enabled in Magento Admin
-- Regenerate the token if it has expired
+- Generate a new token if the old one was revoked
 
 ### "Access denied" error
 
@@ -487,14 +499,16 @@ curl -X POST https://your-store.com/freento_mcp/index/index \
 
 5. **Token Rotation** — Regenerate access tokens periodically
 
-6. **Anonymity Mode** — Enable anonymity mode in `Stores > Configuration > Freento MCP > Privacy` to hide PII fields (emails, names) from MCP tool responses. Since AI assistants connecting via MCP are third-party services, it is recommended to enable this mode to prevent customer personal data from being transmitted externally unless explicitly needed.
+6. **Anonymity Mode** — Enable anonymity mode in `Stores > Configuration > Freento > MCP > Privacy` to hide PII fields (emails, names) from MCP tool responses. Since AI assistants connecting via MCP are third-party services, it is recommended to enable this mode to prevent customer personal data from being transmitted externally unless explicitly needed.
+
+7. **Excluded Product Attributes** — Select product attributes in `Stores > Configuration > Freento > MCP > Catalog > Excluded Product Attributes` to keep their values out of product data. Excluded attributes cannot be used for filtering in `get_products`, are not returned in product data and are not listed by `get_product_attributes`. Other tools are not affected: for example, prices are still returned by `get_product_prices` and `get_product_tier_prices`.
 
 ### Token Security
 
 - Never commit tokens to version control
 - Use environment variables or secure secret management
 - Rotate tokens periodically
-- Revoke tokens immediately if compromised
+- Revoke tokens immediately if compromised: **Revoke** in the **Access Tokens** section of the OAuth Client page
 
 ## Support
 
@@ -502,4 +516,4 @@ curl -X POST https://your-store.com/freento_mcp/index/index \
 
 ## License
 
-MIT License — see [LICENSE](LICENSE) for details.
+MIT License.

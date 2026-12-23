@@ -52,12 +52,16 @@ class Collection extends AbstractCollection
     {
         $adminUser = $this->getTable('admin_user');
         $connection = $this->getConnection();
-        $createdBy = $connection->getConcatSql([
-            $connection->getIfNullSql('admin_user.username', "''"),
-            "' ('",
-            $connection->getIfNullSql('admin_user.email', "''"),
-            "')'",
-        ]);
+        $createdBy = $connection->getCheckSql(
+            'admin_user.user_id IS NULL',
+            "''",
+            (string)$connection->getConcatSql([
+                $connection->getIfNullSql('admin_user.username', "''"),
+                "' ('",
+                $connection->getIfNullSql('admin_user.email', "''"),
+                "')'",
+            ])
+        );
         $this->getSelect()->joinLeft(
             ['admin_user' => $adminUser],
             'admin_user.user_id = main_table.admin_user_id',

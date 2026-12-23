@@ -7,23 +7,18 @@ namespace Freento\Mcp\Service;
 use Freento\Mcp\Api\AclRoleRepositoryInterface;
 use Freento\Mcp\Api\Data\AclRoleInterface;
 use Freento\Mcp\Api\Data\OAuthClientInterface;
-use Freento\Mcp\Model\OAuth\ClientFactory;
-use Freento\Mcp\Model\ResourceModel\OAuth\Client as OAuthClientResource;
+use Freento\Mcp\Service\OAuth\TokenService;
 use Magento\Framework\Exception\NoSuchEntityException;
 
 class AclValidator
 {
     /**
      * @param AclRoleRepositoryInterface $aclRoleRepository
-     * @param TokenGenerator $tokenGenerator
-     * @param OAuthClientResource $oauthClientResource
-     * @param ClientFactory $clientFactory
+     * @param TokenService $tokenService
      */
     public function __construct(
         private AclRoleRepositoryInterface $aclRoleRepository,
-        private TokenGenerator $tokenGenerator,
-        private OAuthClientResource $oauthClientResource,
-        private ClientFactory $clientFactory
+        private TokenService $tokenService
     ) {
     }
 
@@ -35,16 +30,7 @@ class AclValidator
      */
     public function validateToken(string $token): ?OAuthClientInterface
     {
-        $tokenHash = $this->tokenGenerator->hash($token);
-        $clientData = $this->oauthClientResource->getByTokenHash($tokenHash);
-
-        if ($clientData === null) {
-            return null;
-        }
-
-        $client = $this->clientFactory->create();
-        $client->setData($clientData);
-        return $client;
+        return $this->tokenService->getClientByToken($token);
     }
 
     /**

@@ -6,6 +6,9 @@
             <privacy>
                 <anonymity_enabled>0</anonymity_enabled>
             </privacy>
+            <catalog>
+                <excluded_product_attributes/>
+            </catalog>
         </freento_mcp>
     </default>
 </config>

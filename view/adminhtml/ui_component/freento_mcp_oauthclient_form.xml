@@ -130,7 +130,7 @@
     </fieldset>
     <fieldset name="token_section">
         <settings>
-            <label translate="true">Access Token</label>
+            <label translate="true">Access Tokens</label>
             <collapsible>false</collapsible>
         </settings>
         <container name="token_container" component="Freento_Mcp/js/form/token-generator">
@@ -138,8 +138,30 @@
                 <item name="config" xsi:type="array">
                     <item name="template" xsi:type="string">Freento_Mcp/form/token-generator</item>
                     <item name="generateTokenUrl" xsi:type="url" path="freento_mcp/oauthclient/generateToken"/>
+                    <item name="revokeTokenUrl" xsi:type="url" path="freento_mcp/oauthclient/revokeToken"/>
+                    <item name="tokenProvider" xsi:type="string">freento_mcp_oauthclient_token_listing.freento_mcp_oauthclient_token_listing_data_source</item>
                 </item>
             </argument>
         </container>
+        <insertListing name="freento_mcp_oauthclient_token_listing">
+            <settings>
+                <dataLinks>
+                    <exports>false</exports>
+                    <imports>false</imports>
+                </dataLinks>
+                <externalProvider>freento_mcp_oauthclient_token_listing.freento_mcp_oauthclient_token_listing_data_source</externalProvider>
+                <selectionsProvider>freento_mcp_oauthclient_token_listing.freento_mcp_oauthclient_token_listing.freento_mcp_oauthclient_token_columns.ids</selectionsProvider>
+                <autoRender>true</autoRender>
+                <dataScope>freento_mcp_oauthclient_token_listing</dataScope>
+                <ns>freento_mcp_oauthclient_token_listing</ns>
+                <exports>
+                    <link name="profile_id">${ $.externalProvider }:params.profile_id</link>
+                </exports>
+                <imports>
+                    <link name="profile_id">${ $.provider }:data.entity_id</link>
+                    <link name="visible">${ $.provider }:data.entity_id</link>
+                </imports>
+            </settings>
+        </insertListing>
     </fieldset>
 </form>

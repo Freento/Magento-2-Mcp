@@ -7,6 +7,7 @@ namespace Freento\Mcp\Model;
 use Freento\Mcp\Api\Data\OAuthClientInterface;
 use Freento\Mcp\Api\McpServerInterface;
 use Freento\Mcp\Exception\AccessDeniedException;
+use Freento\Mcp\Exception\InvalidRequestException;
 use Freento\Mcp\Exception\MethodNotFoundException;
 use Freento\Mcp\Exception\ParseErrorException;
 use Freento\Mcp\Exception\ToolNotFoundException;
@@ -46,10 +47,12 @@ class McpServer implements McpServerInterface
             return $this->responseBuilder->success($requestId, $result);
         } catch (ParseErrorException $e) {
             return $this->responseBuilder->error($requestId, -32700, 'Parse error');
+        } catch (InvalidRequestException $e) {
+            return $this->responseBuilder->error($requestId, -32600, 'Invalid Request');
         } catch (MethodNotFoundException $e) {
             return $this->responseBuilder->error($requestId, -32601, 'Method not found');
         } catch (ToolNotFoundException $e) {
-            return $this->responseBuilder->error($requestId, -32602, 'Unknown tool: ' . $e->getMessage());
+            return $this->responseBuilder->error($requestId, -32602, 'Unknown tool: ' . $e->getToolName());
         } catch (AccessDeniedException $e) {
             return $this->responseBuilder->error($requestId, -32003, 'Access denied: ' . $e->getToolName());
         } catch (\Throwable $e) {

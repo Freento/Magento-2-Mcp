@@ -75,7 +75,7 @@ class GenerateOtp extends Action implements HttpPostActionInterface
             return $result->setData([
                 'success' => true,
                 'otp' => $otp,
-                'message' => __('OTP generated successfully. Current token has been revoked.'),
+                'message' => __('OTP generated successfully.'),
                 'expires_at' => date('Y-m-d H:i:s', time() + (24 * 3600))
             ]);
         } catch (\Exception $e) {

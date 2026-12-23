@@ -125,6 +125,8 @@ class Client extends AbstractModel implements OAuthClientInterface
 
     /**
      * @inheritDoc
+     * @deprecated 1.4.0 Access tokens are stored in a table of their own; the column is not used
+     * @see \Freento\Mcp\Service\OAuth\TokenService
      */
     public function getTokenHash(): ?string
     {
@@ -136,6 +138,8 @@ class Client extends AbstractModel implements OAuthClientInterface
      *
      * @param string|null $tokenHash
      * @return $this
+     * @deprecated 1.4.0 Access tokens are stored in a table of their own; the column is not used
+     * @see \Freento\Mcp\Service\OAuth\TokenService
      */
     public function setTokenHash(?string $tokenHash): self
     {
@@ -174,6 +178,8 @@ class Client extends AbstractModel implements OAuthClientInterface
 
     /**
      * @inheritDoc
+     * @deprecated 1.4.0 One-time passwords are stored in a table of their own; the column is not used
+     * @see \Freento\Mcp\Service\OtpService
      */
     public function getOtpHash(): ?string
     {
@@ -185,6 +191,8 @@ class Client extends AbstractModel implements OAuthClientInterface
      *
      * @param string|null $otpHash
      * @return $this
+     * @deprecated 1.4.0 One-time passwords are stored in a table of their own; the column is not used
+     * @see \Freento\Mcp\Service\OtpService
      */
     public function setOtpHash(?string $otpHash): self
     {
@@ -193,6 +201,8 @@ class Client extends AbstractModel implements OAuthClientInterface
 
     /**
      * @inheritDoc
+     * @deprecated 1.4.0 One-time passwords are stored in a table of their own; the column is not used
+     * @see \Freento\Mcp\Service\OtpService
      */
     public function getOtpExpiresAt(): ?string
     {
@@ -204,6 +214,8 @@ class Client extends AbstractModel implements OAuthClientInterface
      *
      * @param string|null $expiresAt
      * @return $this
+     * @deprecated 1.4.0 One-time passwords are stored in a table of their own; the column is not used
+     * @see \Freento\Mcp\Service\OtpService
      */
     public function setOtpExpiresAt(?string $expiresAt): self
     {
@@ -214,6 +226,8 @@ class Client extends AbstractModel implements OAuthClientInterface
      * Is otp expired
      *
      * @return bool
+     * @deprecated 1.4.0 One-time passwords are stored in a table of their own; the column is not used
+     * @see \Freento\Mcp\Service\OtpService
      */
     public function isOtpExpired(): bool
     {

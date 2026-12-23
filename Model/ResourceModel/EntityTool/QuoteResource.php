@@ -34,6 +34,10 @@ class QuoteResource extends AbstractResource
     protected function fetchAll(Select $select, Schema $schema, array $arguments): array
     {
         $rows = parent::fetchAll($select, $schema, $arguments);
+        if (!$rows) {
+            return $rows;
+        }
+
         $firstRow = current($rows);
         $keys = array_keys($firstRow);
         if (

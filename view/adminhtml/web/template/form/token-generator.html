@@ -8,21 +8,6 @@
 
 <!-- Existing client -->
 <div data-bind="visible: !isNewClient()">
-    <!-- Token Status -->
-    <div class="admin__field">
-        <label class="admin__field-label">
-            <span data-bind="i18n: 'Status'"></span>
-        </label>
-        <div class="admin__field-control">
-            <span data-bind="visible: hasToken() && !generatedToken()" style="display: inline-block; padding: 5px 12px; background: #d4edda; color: #155724; border-radius: 3px;">
-                <span data-bind="i18n: 'Active'"></span>
-            </span>
-            <span data-bind="visible: !hasToken() && !generatedToken()" style="display: inline-block; padding: 5px 12px; background: #e2e3e5; color: #383d41; border-radius: 3px;">
-                <span data-bind="i18n: 'No active token'"></span>
-            </span>
-        </div>
-    </div>
-
     <!-- Generated token display -->
     <div class="admin__field" data-bind="visible: generatedToken()">
         <label class="admin__field-label">
@@ -56,7 +41,12 @@
             <button type="button"
                     class="action-primary"
                     data-bind="click: generateToken">
-                <span data-bind="i18n: hasToken() ? 'Regenerate Token' : 'Generate Token'"></span>
+                <span data-bind="i18n: 'Generate Token'"></span>
+            </button>
+            <button type="button"
+                    class="action-secondary"
+                    data-bind="click: revokeAllTokens">
+                <span data-bind="i18n: 'Revoke All'"></span>
             </button>
             <div class="admin__field-note">
                 <span data-bind="i18n: 'Generate a token directly without OAuth flow. Useful for testing or manual setup.'"></span>

@@ -1,0 +1,11 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Cron:etc/crontab.xsd">
+    <group id="default">
+        <job name="freento_mcp_delete_expired_otps"
+             instance="Freento\Mcp\Cron\DeleteExpiredOtps"
+             method="execute">
+            <schedule>20 * * * *</schedule>
+        </job>
+    </group>
+</config>

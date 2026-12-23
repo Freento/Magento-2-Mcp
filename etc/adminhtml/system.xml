@@ -17,6 +17,17 @@
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
                 </field>
             </group>
+            <group id="catalog" translate="label" sortOrder="20" showInDefault="1"
+                   showInWebsite="0" showInStore="0">
+                <label>Catalog</label>
+                <field id="excluded_product_attributes" translate="label comment" type="multiselect" sortOrder="10"
+                       showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Excluded Product Attributes</label>
+                    <comment>Selected attributes cannot be used for filtering and are not returned by get_products and get_product_attributes. Other tools are not affected: for example, prices are still returned by get_product_prices and get_product_tier_prices.</comment>
+                    <source_model>Freento\Mcp\Model\Config\Source\ProductAttributes</source_model>
+                    <can_be_empty>1</can_be_empty>
+                </field>
+            </group>
         </section>
     </system>
 </config>

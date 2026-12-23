@@ -109,7 +109,7 @@ class Router
      */
     private function handleToolsCall(array $params, OAuthClientInterface $client): array
     {
-        $toolName = $params['name'] ?? '';
+        $toolName = is_string($params['name'] ?? null) ? $params['name'] : '';
         $arguments = $params['arguments'] ?? [];
 
         $tool = $this->toolRegistry->get($toolName);

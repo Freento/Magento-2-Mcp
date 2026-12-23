@@ -5,18 +5,30 @@ declare(strict_types=1);
 namespace Freento\Mcp\Service;
 
 use Freento\Mcp\Model\OAuth\ClientFactory;
+use Freento\Mcp\Model\OAuth\Otp;
+use Freento\Mcp\Model\OAuth\OtpFactory;
 use Freento\Mcp\Model\ResourceModel\OAuth\Client as ClientResource;
+use Freento\Mcp\Model\ResourceModel\OAuth\Otp as OtpResource;
+use Magento\Framework\Exception\AlreadyExistsException;
+use Magento\Framework\Exception\LocalizedException;
 
+/**
+ * One-time passwords of MCP clients: several may be active at once, each works a single time.
+ */
 class OtpService
 {
     private const OTP_EXPIRATION_HOURS = 24;
 
     /**
+     * @param OtpFactory $otpFactory
+     * @param OtpResource $otpResource
      * @param ClientFactory $clientFactory
      * @param ClientResource $clientResource
      * @param TokenGenerator $tokenGenerator
      */
     public function __construct(
+        private OtpFactory $otpFactory,
+        private OtpResource $otpResource,
         private ClientFactory $clientFactory,
         private ClientResource $clientResource,
         private TokenGenerator $tokenGenerator
@@ -24,121 +36,87 @@ class OtpService
     }
 
     /**
-     * Generate new OTP for OAuth client (clears existing token)
+     * Generate a one-time password for an MCP client
      *
      * @param int $clientEntityId
-     * @param int $adminUserId
+     * @param int $adminUserId Admin user the access obtained with the password is issued to
      * @param int $expirationHours
-     * @return string Plain OTP (show to user once)
+     * @return string Plain password (shown once)
+     * @throws AlreadyExistsException
+     * @throws LocalizedException
      */
     public function generateOtp(
         int $clientEntityId,
         int $adminUserId,
         int $expirationHours = self::OTP_EXPIRATION_HOURS
     ): string {
-        // Clear existing token when generating new OTP
-        $this->clientResource->clearToken($clientEntityId);
+        $plainOtp = $this->tokenGenerator->generate();
+        $otp = $this->otpFactory->create()
+            ->setClientEntityId($clientEntityId)
+            ->setAdminUserId($adminUserId)
+            ->setOtpHash($this->tokenGenerator->hash($plainOtp))
+            ->setExpiresAt(date('Y-m-d H:i:s', time() + ($expirationHours * 3600)));
+        $this->otpResource->save($otp);
 
-        // Generate unique OTP
-        $otp = $this->generateUniqueOtp();
-        $otpHash = $this->tokenGenerator->hash($otp);
-        $expiresAt = date('Y-m-d H:i:s', time() + ($expirationHours * 3600));
-
-        $this->clientResource->updateOtpWithAdmin($clientEntityId, $otpHash, $expiresAt, $adminUserId);
-
-        return $otp;
+        return $plainOtp;
     }
 
     /**
-     * Generate unique OTP that doesn't exist in database
-     *
-     * @param int $maxAttempts
-     * @return string
-     * @throws \RuntimeException
-     */
-    private function generateUniqueOtp(int $maxAttempts = 10): string
-    {
-        for ($i = 0; $i < $maxAttempts; $i++) {
-            $otp = $this->tokenGenerator->generate();
-            $otpHash = $this->tokenGenerator->hash($otp);
-
-            if (!$this->clientResource->otpHashExists($otpHash)) {
-                return $otp;
-            }
-        }
-
-        throw new \RuntimeException('Failed to generate unique OTP after ' . $maxAttempts . ' attempts');
-    }
-
-    /**
-     * Validate OTP and return client data if valid
+     * Find a valid one-time password of an active MCP client
      *
      * @param string $otp
-     * @param string $clientId
-     * @return array|null ['entity_id' => int, 'admin_user_id' => int] or null if invalid
+     * @param string $clientId Public id of the MCP client the password must belong to
+     * @return Otp|null
      */
-    public function validateOtp(string $otp, string $clientId): ?array
+    public function validateOtp(string $otp, string $clientId): ?Otp
     {
-        // Clean up expired OTPs
-        $this->clientResource->deleteExpiredOtps();
-
-        $otpHash = $this->tokenGenerator->hash(trim($otp));
-        $data = $this->clientResource->getByOtpHash($otpHash);
-
-        if ($data === null) {
+        $otpModel = $this->otpFactory->create();
+        $this->otpResource->load($otpModel, $this->tokenGenerator->hash(trim($otp)), Otp::OTP_HASH);
+        if (!$otpModel->getId() || $otpModel->isExpired()) {
             return null;
         }
 
         $client = $this->clientFactory->create();
-        $client->setData($data);
-
-        // Verify OTP belongs to the requesting client
-        if ($client->getClientId() !== $clientId) {
+        $this->clientResource->load($client, $otpModel->getClientEntityId());
+        if (!$client->getId() || !$client->isActive() || $client->getClientId() !== $clientId) {
             return null;
         }
 
-        if ($client->isOtpExpired()) {
-            $this->clientResource->updateOtp((int)$client->getEntityId(), null, null);
-            return null;
-        }
-
-        return [
-            'entity_id' => (int)$client->getEntityId(),
-            'admin_user_id' => (int)$client->getAdminUserId(),
-        ];
+        return $otpModel;
     }
 
     /**
-     * Get current OTP info for client (without revealing OTP)
+     * Use up a one-time password
      *
-     * @param int $clientEntityId
-     * @return array|null ['expires_at' => string, 'is_expired' => bool]
+     * @param Otp $otp
+     * @return bool False when it was already used
+     * @throws LocalizedException
      */
-    public function getOtpInfo(int $clientEntityId): ?array
+    public function consumeOtp(Otp $otp): bool
     {
-        $data = $this->clientResource->getByEntityId($clientEntityId);
-
-        if ($data === null || empty($data['otp_hash'])) {
-            return null;
-        }
-
-        $expiresAt = $data['otp_expires_at'];
-        $isExpired = strtotime($expiresAt) < time();
-
-        return [
-            'expires_at' => $expiresAt,
-            'is_expired' => $isExpired,
-        ];
+        return $this->otpResource->deleteIfExists((int)$otp->getId());
     }
 
     /**
-     * Revoke OTP for client
+     * Delete expired one-time passwords of all MCP clients
+     *
+     * @return int Number of deleted passwords
+     * @throws LocalizedException
+     */
+    public function deleteExpired(): int
+    {
+        return $this->otpResource->deleteExpired();
+    }
+
+    /**
+     * Count not expired one-time passwords of an MCP client
      *
      * @param int $clientEntityId
-     * @return void
+     * @return int
+     * @throws LocalizedException
      */
-    public function revokeOtp(int $clientEntityId): void
+    public function countActive(int $clientEntityId): int
     {
-        $this->clientResource->updateOtp($clientEntityId, null, null);
+        return $this->otpResource->countActive($clientEntityId);
     }
 }

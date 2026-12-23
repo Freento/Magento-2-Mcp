@@ -7,6 +7,7 @@ namespace Freento\Mcp\Model\ResourceModel\EntityTool\Product;
 use Freento\Mcp\Model\EntityTool\ListResult;
 use Freento\Mcp\Model\EntityTool\Schema;
 use Magento\Eav\Model\Entity\Attribute;
+use Magento\Eav\Model\Entity\Attribute\ScopedAttributeInterface;
 use Magento\Framework\DB\Select;
 
 /**
@@ -14,7 +15,7 @@ use Magento\Framework\DB\Select;
  *
  * Extends ProductResource with store-specific behavior:
  * - Filters products by website via INNER JOIN on catalog_product_website
- * - Joins store-scoped EAV values with IFNULL fallback to default scope
+ * - Reads store-scoped EAV values with IFNULL fallback to default scope
  */
 class StoreProductResource extends ProductResource
 {
@@ -24,7 +25,19 @@ class StoreProductResource extends ProductResource
     private ?int $requestedStoreId = null;
 
     /**
-     * @inheritDoc
+     * Get list of products or aggregated data
+     *
+     * @param Schema $schema
+     * @param array $filters
+     * @param int $limit
+     * @param int $offset
+     * @param string $sortBy
+     * @param string $sortDir
+     * @param array $aggregations
+     * @param array $groupBy
+     * @param string[] $outputAttributes Additional attribute codes to return in list mode
+     * @return ListResult
+     * @throws \InvalidArgumentException
      */
     public function getList(
         Schema $schema,
@@ -34,7 +47,8 @@ class StoreProductResource extends ProductResource
         string $sortBy = '',
         string $sortDir = 'DESC',
         array $aggregations = [],
-        array $groupBy = []
+        array $groupBy = [],
+        array $outputAttributes = []
     ): ListResult {
         $this->requestedStoreId = (int)($filters['store_id'] ?? 0);
         unset($filters['store_id']);
@@ -48,7 +62,8 @@ class StoreProductResource extends ProductResource
                 $sortBy,
                 $sortDir,
                 $aggregations,
-                $groupBy
+                $groupBy,
+                $outputAttributes
             );
         } finally {
             $this->requestedStoreId = null;
@@ -62,31 +77,6 @@ class StoreProductResource extends ProductResource
     {
         $this->applyWebsiteJoin($select);
         parent::applyRequiredJoins($select, $schema, $addJoinedFieldsToSelect);
-    }
-
-    /**
-     * @inheritDoc
-     *
-     * Adds store-scoped EAV join after default scope join from parent.
-     */
-    protected function joinEavAttribute(
-        Select $select,
-        Attribute $attribute,
-        string $attributeCode,
-        bool $addColumns = false
-    ): void {
-        parent::joinEavAttribute($select, $attribute, $attributeCode, $addColumns);
-
-        $backendType = $attribute->getBackendType();
-        $eavTable = $this->resourceConnection->getTableName("catalog_product_entity_$backendType");
-        $storeAlias = $this->getEavAttrTableAlias($attributeCode, $this->requestedStoreId);
-        $attributeId = (int)$attribute->getAttributeId();
-
-        $select->joinLeft(
-            [$storeAlias => $eavTable],
-            $this->buildEavJoinCondition($storeAlias, $attributeId, $this->requestedStoreId),
-            []
-        );
     }
 
     /**
@@ -105,14 +95,54 @@ class StoreProductResource extends ProductResource
     /**
      * @inheritDoc
      *
-     * Returns IFNULL(store.value, default.value) for store-scoped fallback.
+     * Returns the store value with fallback to the default value. The store value is read by a subquery
+     * on the unique (link field, attribute_id, store_id) key instead of a join: with joins, the optimizer
+     * may combine store-value tables with join buffers, which is slow on non-selective filters.
+     * Global attributes have no store values, so their default value is used directly.
      */
-    protected function getEavValueColumn(string $attributeCode): string
+    protected function getEavValueColumn(string $attributeCode, string $aliasPrefix = self::EAV_ALIAS_PREFIX): string
     {
-        $alias = $this->getEavAttrTableAlias($attributeCode);
-        $storeAlias = $this->getEavAttrTableAlias($attributeCode, $this->requestedStoreId);
+        $defaultColumn = parent::getEavValueColumn($attributeCode, $aliasPrefix);
+        $attribute = $this->getJoinedAttribute($attributeCode, $aliasPrefix);
+        if ($attribute === null || (int)$attribute->getIsGlobal() === ScopedAttributeInterface::SCOPE_GLOBAL) {
+            return $defaultColumn;
+        }
 
-        return sprintf('IFNULL(%s.value, %s.value)', $storeAlias, $alias);
+        return sprintf('IFNULL((%s), %s)', $this->buildStoreValueSubquery($attribute), $defaultColumn);
+    }
+
+    /**
+     * Build subquery reading the store value of attribute for the current product row
+     *
+     * The table alias is written without AS: Zend_Db_Select would treat "... AS alias" inside
+     * a column expression as a column alias.
+     *
+     * @param Attribute $attribute
+     * @return string
+     * @throws \Exception
+     */
+    private function buildStoreValueSubquery(Attribute $attribute): string
+    {
+        $table = $this->resourceConnection->getTableName('catalog_product_entity_' . $attribute->getBackendType());
+        $linkField = $this->getProductLinkField();
+
+        return sprintf(
+            'SELECT store_value.value FROM %s store_value WHERE store_value.%s = main_table.%s'
+            . ' AND store_value.attribute_id = %d AND store_value.store_id = %d',
+            $this->resourceConnection->getConnection()->quoteIdentifier($table),
+            $linkField,
+            $linkField,
+            (int)$attribute->getAttributeId(),
+            (int)$this->requestedStoreId
+        );
+    }
+
+    /**
+     * @inheritDoc
+     */
+    protected function getValueStoreId(): int
+    {
+        return (int)$this->requestedStoreId;
     }
 
     /**

@@ -1,9 +1,8 @@
 define([
     'uiComponent',
     'jquery',
-    'mage/translate',
-    'Magento_Ui/js/modal/confirm'
-], function (Component, $, $t, confirm) {
+    'mage/translate'
+], function (Component, $, $t) {
     'use strict';
 
     return Component.extend({
@@ -12,8 +11,7 @@ define([
             entityId: null,
             otp: null,
             otpExpiresAt: null,
-            hasActiveOtp: false,
-            hasToken: false,
+            activeOtpCount: 0,
             isNewClient: true
         },
 
@@ -27,8 +25,7 @@ define([
             this._super().observe([
                 'otp',
                 'otpExpiresAt',
-                'hasActiveOtp',
-                'hasToken',
+                'activeOtpCount',
                 'isNewClient'
             ]);
             return this;
@@ -40,11 +37,7 @@ define([
                 var data = source.data;
                 this.entityId = data.entity_id || null;
                 this.isNewClient(!this.entityId);
-                this.hasToken(!!(data.token_hash));
-                this.hasActiveOtp(!!(data.otp_hash && data.otp_expires_at));
-                if (data.otp_expires_at) {
-                    this.otpExpiresAt(data.otp_expires_at);
-                }
+                this.activeOtpCount(parseInt(data.active_otp_count, 10) || 0);
             }
         },
 
@@ -54,26 +47,6 @@ define([
             if (!this.entityId) {
                 return;
             }
-
-            var message = $t('Generating a new OTP will revoke any existing access token for this client. The client will need to re-authorize using the new OTP.');
-
-            if (this.hasToken()) {
-                message = $t('WARNING: This client has an active token. Generating a new OTP will immediately revoke it. The AI client will lose access until re-authorized. Continue?');
-            }
-
-            confirm({
-                title: $t('Generate New OTP'),
-                content: message,
-                actions: {
-                    confirm: function () {
-                        self.doGenerateOtp();
-                    }
-                }
-            });
-        },
-
-        doGenerateOtp: function () {
-            var self = this;
 
             $.ajax({
                 url: this.generateUrl,
@@ -88,8 +61,7 @@ define([
                     if (response.success) {
                         self.otp(response.otp);
                         self.otpExpiresAt(response.expires_at);
-                        self.hasActiveOtp(true);
-                        self.hasToken(false);
+                        self.activeOtpCount(self.activeOtpCount() + 1);
                     } else {
                         alert(response.message || $t('Failed to generate OTP'));
                     }

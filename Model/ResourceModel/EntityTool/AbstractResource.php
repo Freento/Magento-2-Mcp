@@ -103,6 +103,7 @@ abstract class AbstractResource
      * @param array $aggregations List of aggregations, each with 'function' and optional 'field'
      * @param array $groupBy Group by fields or periods: field names, 'month', 'day'
      * @return ListResult Rows and applied filter descriptions
+     * @throws \InvalidArgumentException When group_by or an aggregation field is not available in the schema
      */
     public function getList(
         Schema $schema,
@@ -114,6 +115,8 @@ abstract class AbstractResource
         array $aggregations = [],
         array $groupBy = []
     ): ListResult {
+        $this->validateGroupBy($schema, $groupBy);
+        $this->validateAggregationFields($schema, $aggregations);
         $isAggregate = !empty($aggregations);
 
         // Create base SELECT with FROM and JOINs
@@ -154,6 +157,55 @@ abstract class AbstractResource
             'rows' => $rows,
             'appliedFilters' => $appliedFilters
         ]);
+    }
+
+    /**
+     * Validate group_by values against the group by options visible in the schema
+     *
+     * @param Schema $schema Entity schema
+     * @param array $groupBy Group by fields or periods
+     * @return void
+     * @throws \InvalidArgumentException
+     */
+    private function validateGroupBy(Schema $schema, array $groupBy): void
+    {
+        foreach ($groupBy as $group) {
+            if (!is_string($group) || !$schema->hasGroupByOption($group)) {
+                throw new \InvalidArgumentException(sprintf(
+                    'group_by value "%s" is not supported. Allowed values: %s.',
+                    is_string($group) ? $group : json_encode($group),
+                    implode(', ', $schema->getGroupByOptions()) ?: 'none'
+                ));
+            }
+        }
+    }
+
+    /**
+     * Validate aggregation fields against the aggregatable fields visible in the schema
+     *
+     * @param Schema $schema Entity schema
+     * @param array $aggregations List of aggregations
+     * @return void
+     * @throws \InvalidArgumentException
+     */
+    private function validateAggregationFields(Schema $schema, array $aggregations): void
+    {
+        $aggregateFields = $schema->getAggregateFields();
+        foreach ($aggregations as $aggregation) {
+            $function = strtolower((string)($aggregation['function'] ?? ''));
+            if ($function === 'count' || !isset($aggregation['field'])) {
+                continue;
+            }
+
+            $field = $aggregation['field'];
+            if (!is_string($field) || !isset($aggregateFields[$field])) {
+                throw new \InvalidArgumentException(sprintf(
+                    'Aggregation field "%s" is not supported. Allowed values: %s.',
+                    is_string($field) ? $field : json_encode($field),
+                    implode(', ', array_keys($aggregateFields)) ?: 'none'
+                ));
+            }
+        }
     }
 
     /**
